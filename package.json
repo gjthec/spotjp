@@ -1,0 +1,14 @@
+{
+  "name": "spotjp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "App de música no celular com as músicas do seu PC, também offline",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}
