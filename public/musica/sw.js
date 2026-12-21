@@ -1,8 +1,8 @@
 // Service worker do app Músicas (escopo /musica/). O build.mjs preenche a versão e a lista de arquivos e grava em public/musica/sw.js.
 // Guarda só o app (html/js/css/ícones) pra ele abrir offline. As músicas ficam no IndexedDB (src/musica.js), não aqui,
 // e a API (/musica/api/...) passa direto pela rede.
-const V = "mxxq87at";
-const FILES = ["/musica/","/musica/app.js?v=mxxq87at","/musica/app.css?v=mxxq87at","/musica/manifest.webmanifest","/musica/icon-180.png?v=mxxq87at","/musica/icon-192.png?v=mxxq87at","/musica/icon-192.png?v=2","/musica/icon-512.png?v=2"];
+const V = "mxxqjjer";
+const FILES = ["/musica/","/musica/app.js?v=mxxqjjer","/musica/app.css?v=mxxqjjer","/musica/manifest.webmanifest","/musica/icon-180.png?v=mxxqjjer","/musica/icon-192.png?v=mxxqjjer","/musica/icon-192.png?v=2","/musica/icon-512.png?v=2"];
 const CACHE = 'rzm-' + V;
 
 self.addEventListener('install', (e) => {

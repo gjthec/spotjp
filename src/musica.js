@@ -599,6 +599,17 @@ async function boot() {
   addEventListener('online', refresh);
   addEventListener('offline', () => { S.online = false; render(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/musica/sw.js', { scope: '/musica/' }).catch(() => {});
+  // versão nova do app: o iPhone deixa o app aberto dias sem recarregar. Confere ao voltar pro app e, quando a versão
+  // nova assume, recarrega (só com a música parada, pra não cortar o que está tocando). As músicas do celular não mudam.
+  if ('serviceWorker' in navigator) {
+    const had = !!navigator.serviceWorker.controller;
+    let pending = false;
+    const reload = () => { if (pending && audio.paused) location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { pending = true; reload(); } });
+    audio.addEventListener('pause', () => setTimeout(reload, 400));
+    navigator.serviceWorker.register('/musica/sw.js', { scope: '/musica/' }).then((reg) => {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) { reg.update().catch(() => {}); reload(); } });
+    }).catch(() => {});
+  }
 }
 boot();
