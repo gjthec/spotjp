@@ -116,6 +116,7 @@ O `--bg` deixa o Funnel ligado mesmo depois de reiniciar o PC.
 ## Problemas comuns
 
 - **A busca não acha nada ou dá erro 403**: atualize o yt-dlp (`pip install -U "yt-dlp[default]"`) e confira o `--js-runtimes` e o `--force-ipv4` do passo 1.
+- **A busca fica em "Buscando…" e depois dá erro**: em geral é uma VPN ligada no PC que puxa toda a internet pra ela (o IPv4 não sai). O servidor já tenta pelo IPv6 sozinho quando o IPv4 não chega no YouTube; se o PC não tiver IPv6, configure a VPN pra só levar o tráfego da rede dela (no NetworkManager: *Usar esta conexão apenas para recursos em sua rede*).
 - **"Não deu pra tocar essa música"**: o mesmo caso da busca. Teste no PC com `yt-dlp -f ba "https://www.youtube.com/watch?v=<id>"`.
 - **O download no PC falha na conversão**: falta o ffmpeg, ou ele não está no PATH do serviço. Ponha o caminho em `ffmpeg` no config.
 - **No iPhone fica tela preta ou "não foi possível abrir"**: use o endereço do Funnel (`https://…ts.net/musica/`), não o `http://100.x`. Offline e instalação só funcionam com https. Se ainda falhar com o Tailscale do celular ligado, desligue o Tailscale do celular: o Funnel funciona sem ele.

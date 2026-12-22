@@ -9,6 +9,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -73,6 +74,23 @@ function run(cmd, args, { timeout = 60000 } = {}) {
     p.on('error', (e) => end(-1, e)); p.on('close', (c) => end(c));
   });
 }
+// Caminho pro YouTube: uma VPN que puxa toda a internet IPv4 (sem deixar sair) faz o yt-dlp ficar esperando até o
+// tempo acabar. Confere (no máximo 1x por minuto) se o IPv4 chega no YouTube; se não chegar, vai pelo IPv6
+// (por cima do --force-ipv4 que possa estar no config do yt-dlp).
+const v4 = { at: 0, ok: true };
+async function ytNet() {
+  if (Date.now() - v4.at > 60000) {
+    v4.at = Date.now();
+    v4.ok = await new Promise((ok) => {
+      const s = net.connect({ host: 'www.youtube.com', port: 443, family: 4, timeout: 3000 });
+      s.once('connect', () => { s.destroy(); ok(true); });
+      s.once('timeout', () => { s.destroy(); ok(false); });
+      s.once('error', () => ok(false));
+    });
+  }
+  return v4.ok ? [] : ['--force-ipv6'];
+}
+const ytRun = async (args, opts) => run(YTDLP, [...(await ytNet()), ...args], opts);
 const ytErr = (r, fallback) => (r.stderr.split('\n').find((l) => l.includes('ERROR')) || (r.code === -1 ? 'yt-dlp não encontrado' : fallback));
 
 // ---------- login (cookie assinado, 1 ano, renovado a cada uso) ----------
@@ -130,7 +148,7 @@ const isId = (id) => /^[\w-]{11}$/.test(id);
 async function search(q) {
   const term = String(q.get('q') || '').trim().slice(0, 200);
   if (!term) return { items: [] };
-  const r = await run(YTDLP, ['--flat-playlist', '-J', '--no-warnings', `ytsearch12:${term}`], { timeout: 45000 });
+  const r = await ytRun(['--flat-playlist', '-J', '--no-warnings', `ytsearch12:${term}`], { timeout: 45000 });
   if (!r.ok) throw httpErr(502, 'Busca falhou: ' + ytErr(r, 'yt-dlp deu erro'));
   return { items: (JSON.parse(r.stdout).entries || []).filter((e) => e.id && isId(e.id)).map(pick) };
 }
@@ -140,7 +158,7 @@ async function related(id) {
   if (!isId(id)) throw httpErr(400, 'id inválido');
   const c = relCache.get(id);
   if (c && Date.now() - c.at < 30 * 60 * 1000) return { items: c.items };
-  const r = await run(YTDLP, ['--flat-playlist', '-J', '--no-warnings', '--playlist-items', '1:30', `https://www.youtube.com/watch?v=${id}&list=RD${id}`], { timeout: 45000 });
+  const r = await ytRun(['--flat-playlist', '-J', '--no-warnings', '--playlist-items', '1:30', `https://www.youtube.com/watch?v=${id}&list=RD${id}`], { timeout: 45000 });
   if (!r.ok) throw httpErr(502, 'Não deu pra pegar as recomendadas');
   const items = (JSON.parse(r.stdout).entries || []).filter((e) => e.id && e.id !== id && isId(e.id)).map(pick);
   relCache.set(id, { at: Date.now(), items });
@@ -175,7 +193,7 @@ async function cached(id) {
   if (have) { const f = path.join(STREAM_DIR, have); fsp.utimes(f, new Date(), new Date()).catch(() => {}); return f; }
   const job = (async () => {
     const args = ['-f', 'ba[ext=m4a]/ba', '--no-playlist', '--no-warnings', '--retries', '3', '-o', path.join(STREAM_DIR, '%(id)s.%(ext)s'), `https://www.youtube.com/watch?v=${id}`];
-    const r = await run(YTDLP, args, { timeout: 120000 });
+    const r = await ytRun(args, { timeout: 120000 });
     const n = await look();
     if (!n) throw httpErr(502, 'Não deu pra tocar essa música: ' + ytErr(r, 'yt-dlp deu erro'));
     const all = await Promise.all((await fsp.readdir(STREAM_DIR)).map(async (x) => { const st = await fsp.stat(path.join(STREAM_DIR, x)).catch(() => null); return st && { x, st }; }));
@@ -201,7 +219,7 @@ async function get(id) {
     const args = ['-f', 'ba/b', '-x', '--audio-format', 'm4a', '--audio-quality', '128K', '--retries', '5', '--no-playlist', '--no-warnings', '--restrict-filenames',
       '-o', path.join(MUSIC_DIR, '%(title).70s [%(id)s].%(ext)s'), `https://www.youtube.com/watch?v=${id}`];
     if (FFMPEG) args.unshift('--ffmpeg-location', FFMPEG);
-    jobs.set(id, run(YTDLP, args, { timeout: 240000 }).finally(() => jobs.delete(id)));
+    jobs.set(id, ytRun(args, { timeout: 240000 }).finally(() => jobs.delete(id)));
   }
   const r = await jobs.get(id);
   const file = await find(id);
