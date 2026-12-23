@@ -389,8 +389,12 @@ function mount() {
   for (const ev of ['play', 'pause', 'timeupdate', 'loadedmetadata', 'durationchange']) audio.addEventListener(ev, paintTime);
   // carregando (música do YouTube que o PC ainda está pegando): o botão de tocar pulsa
   const busy = (on) => document.body.classList.toggle('m-loading', on);
-  audio.addEventListener('loadstart', () => busy(true));
-  for (const ev of ['canplay', 'playing', 'error', 'emptied']) audio.addEventListener(ev, () => busy(false));
+  // só pulsa se a pessoa mandou tocar: o iPhone não pré-carrega, então a última música restaurada (pausada)
+  // nunca chega no "canplay" e o botão ficava piscando sem parar
+  audio.addEventListener('loadstart', () => busy(!audio.paused));
+  audio.addEventListener('waiting', () => busy(true));
+  for (const ev of ['canplay', 'playing', 'pause', 'error', 'emptied', 'loadedmetadata']) audio.addEventListener(ev, () => busy(false));
+  audio.addEventListener('suspend', () => { if (audio.paused) busy(false); });
 }
 function render() {
   if (!els.list) return;
